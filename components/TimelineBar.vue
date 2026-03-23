@@ -1,5 +1,37 @@
 <template>
   <div>
+    <!-- Timeline Label (outside the bar) -->
+    <div
+      class="absolute whitespace-nowrap pointer-events-none"
+      :style="{
+        left: `${startPosition}%`,
+        top: '10%',
+        transform: 'translateY(-100%)',
+        zIndex: 5
+      }"
+    >
+      <div class="flex items-center gap-2 mb-1">
+        <UIcon
+          v-if="timeline.type === 'person'"
+          name="i-heroicons-user"
+          class="w-4 h-4 flex-shrink-0"
+          :class="timeline.color === '#f59e0b' ? 'text-amber-500' : 'text-blue-500'"
+        />
+        <UIcon
+          v-else
+          name="i-heroicons-star"
+          class="w-4 h-4 flex-shrink-0"
+          :class="timeline.color === '#60a5fa' ? 'text-blue-400' : 'text-yellow-500'"
+        />
+        <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          {{ timeline.title }}
+        </span>
+      </div>
+      <div class="text-xs text-gray-600 dark:text-gray-400 ml-6">
+        {{ formatDateRange }}
+      </div>
+    </div>
+
     <!-- Timeline Bar -->
     <div
       class="absolute h-12 rounded-lg cursor-pointer transition-all duration-200 hover:h-14 hover:z-10 hover:shadow-xl group"
@@ -14,24 +46,16 @@
     >
       <div class="absolute inset-0 bg-black opacity-0 group-hover:opacity-10 rounded-lg transition-opacity"></div>
       <div class="absolute inset-0 ring-2 ring-white/0 group-hover:ring-white/30 rounded-lg transition-all"></div>
-      <div class="flex items-center h-full px-3 relative z-10">
-        <div class="flex-1 min-w-0">
-          <div class="text-white font-semibold text-sm truncate drop-shadow-sm">
-            {{ timeline.title }}
-          </div>
-          <div class="text-white/90 text-xs truncate drop-shadow-sm">
-            {{ formatDateRange }}
-          </div>
-        </div>
-        <UIcon
-          v-if="timeline.type === 'person'"
-          name="i-heroicons-user"
-          class="w-5 h-5 text-white/90 ml-2 flex-shrink-0 drop-shadow-sm"
-        />
-        <UIcon
-          v-else
-          name="i-heroicons-star"
-          class="w-5 h-5 text-white/90 ml-2 flex-shrink-0 drop-shadow-sm"
+      <div class="flex items-center justify-center h-full px-3 relative z-10">
+        <!-- Filter Icon -->
+        <UButton
+          icon="i-heroicons-funnel"
+          color="white"
+          variant="ghost"
+          size="xs"
+          class="opacity-0 group-hover:opacity-100 transition-opacity"
+          @click.stop="$emit('filter', timeline)"
+          :ui="{ rounded: 'rounded-full' }"
         />
       </div>
       
@@ -67,6 +91,7 @@
 
 <script setup lang="ts">
 import type { Timeline } from '~/types/timeline'
+import { timelineConfig } from '~/config/timeline.config'
 
 const props = defineProps<{
   timeline: Timeline
@@ -76,6 +101,7 @@ const props = defineProps<{
 
 defineEmits<{
   edit: [timeline: Timeline]
+  filter: [timeline: Timeline]
 }>()
 
 const { getYearPosition, formatFullDate } = useDateUtils()
@@ -85,7 +111,8 @@ const startPosition = computed(() => {
 })
 
 const endPosition = computed(() => {
-  const endYear = props.timeline.end_year ?? props.maxYear
+  // For ongoing timelines (no end date), cap at current year instead of maxYear
+  const endYear = props.timeline.end_year ?? timelineConfig.yearRange.currentYear
   return getYearPosition(endYear, props.minYear, props.maxYear)
 })
 

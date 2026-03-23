@@ -21,7 +21,9 @@
             :timeline="timeline"
             :min-year="minYear"
             :max-year="maxYear"
+            :zoom-level="zoomLevel"
             @edit="$emit('edit', timeline)"
+            @filter="$emit('filter', timeline)"
           />
         </TransitionGroup>
         
@@ -44,6 +46,7 @@ const props = defineProps<{
 
 defineEmits<{
   edit: [timeline: Timeline]
+  filter: [timeline: Timeline]
 }>()
 
 const scrollContainer = ref<HTMLElement>()
@@ -137,13 +140,59 @@ const handleZoomReset = () => {
   })
 }
 
+// Focus on specific timeline(s) - center and adjust zoom
+const focusOnTimelines = (timelines: Timeline[]) => {
+  if (!scrollContainer.value || timelines.length === 0) return
+
+  const firstTimeline = timelines[0]
+  if (!firstTimeline) return
+
+  // Find the earliest start and latest end among the timelines
+  let earliestStart = firstTimeline.start_year
+  let latestEnd = firstTimeline.end_year ?? timelineConfig.yearRange.currentYear
+
+  timelines.forEach(timeline => {
+    earliestStart = Math.min(earliestStart, timeline.start_year)
+    const endYear = timeline.end_year ?? timelineConfig.yearRange.currentYear
+    latestEnd = Math.max(latestEnd, endYear)
+  })
+
+  // Calculate the span of years we need to display
+  const yearSpan = latestEnd - earliestStart
+  
+  // Get viewport width
+  const viewportWidth = scrollContainer.value.clientWidth
+  
+  // Calculate desired zoom level so the timeline(s) take up max 50% of viewport width
+  // Formula: We want yearSpan to be 50% of viewport at the new zoom level
+  // pixelsNeeded = yearSpan * pixelsPerYear * zoom
+  // We want: pixelsNeeded = viewportWidth * 0.5
+  // So: zoom = (viewportWidth * 0.5) / (yearSpan * pixelsPerYear)
+  const basePixelsPerYear = timelineConfig.width.pixelsPerYear
+  const desiredZoom = (viewportWidth * 0.5) / (yearSpan * basePixelsPerYear)
+  
+  // Clamp zoom level to min/max
+  const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, desiredZoom))
+  
+  // Set the new zoom level
+  zoomLevel.value = newZoom
+  
+  // Wait for DOM to update with new zoom
+  nextTick(() => {
+    // Calculate the center point of the timeline(s)
+    const centerYear = earliestStart + (yearSpan / 2)
+    scrollToYearCenter(centerYear)
+  })
+}
+
 defineExpose({
   zoomLevel,
   canZoomIn,
   canZoomOut,
   handleZoomIn,
   handleZoomOut,
-  handleZoomReset
+  handleZoomReset,
+  focusOnTimelines
 })
 
 // Scroll to a sensible position on mount (around year 0 or current year if there are modern timelines)

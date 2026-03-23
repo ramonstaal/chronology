@@ -15,7 +15,8 @@ export const timelineConfig = {
   // Year range
   yearRange: {
     min: -4025,         // 4025 BC
-    max: new Date().getFullYear(), // Current year
+    max: 2100,          // Year 2100
+    currentYear: new Date().getFullYear(), // Current year (for capping ongoing timelines)
   },
 
   // Timeline width calculation
